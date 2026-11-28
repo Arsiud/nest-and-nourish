@@ -16,6 +16,7 @@ import { DIETS, GOALS, FLAVORS, SLOTS, MEALS, suggest, avoidHits, slotOrder } fr
 const store = await openStore();
 const app = document.getElementById("app");
 const sheet = document.getElementById("sheet");
+const recipeBox = document.getElementById("recipe");   // its own dialog, so a half-filled sign-up form stays open under it
 const toastBox = document.getElementById("toast");
 
 const S = {
@@ -93,6 +94,59 @@ function prefsSummary(prefs = {}) {
   if (prefs.avoid?.trim()) parts.push(`Avoid: ${prefs.avoid.trim()}`);
   return parts;
 }
+// ---------- recipes ----------
+// Library dishes (and her own dishes named like one) get the built-in recipe from recipes.js, loaded the
+// first time someone opens a recipe. Organizers can add their own recipe text or link to any dish.
+let recipeBook = null;
+const loadRecipes = () => (recipeBook ||= import("./recipes.js").then((m) => m.RECIPES));
+const safeUrl = (u) => (/^https?:\/\/\S+$/i.test(u || "") ? u : "");
+const libraryMeal = (d) => d && (MEALS.find((m) => m.id === d.libraryId) || MEALS.find((m) => m.name.toLowerCase() === d.name?.trim().toLowerCase()));
+const hasRecipe = (d) => !!(d && (libraryMeal(d) || d.recipe || safeUrl(d.recipeUrl)));
+const recipeBtn = (attrs) => `<button type="button" class="small recipe-btn" data-action="recipe" ${attrs}>📖 Recipe</button>`;
+// The dish a Recipe button points at: a menu dish, a library meal, or the dish on a sign-up.
+function recipeDish({ dish, lib, key }) {
+  if (dish) return S.data.dishes.find((d) => d.id === dish);
+  if (lib) { const m = MEALS.find((x) => x.id === lib); return m && { name: m.name, desc: m.desc, libraryId: m.id }; }
+  const su = S.data.signups.find((s) => s.id === key);
+  return su && (S.data.dishes.find((d) => d.id === su.dishId) || { name: su.dishName });
+}
+function recipeText(dish, r) {
+  return [dish.name, dish.recipe, safeUrl(dish.recipeUrl),
+    r && `${r.y} · ${r.t}\n\nIngredients\n${r.i.map((x) => `- ${x}`).join("\n")}\n\nSteps\n${r.s.map((x, n) => `${n + 1}. ${x}`).join("\n")}${r.k ? `\n\nBringing it: ${r.k}` : ""}`,
+  ].filter(Boolean).join("\n\n");
+}
+async function recipeSheet(dish) {
+  if (!dish) return;
+  const lib = libraryMeal(dish);
+  const r = lib ? (await loadRecipes())[lib.name] : null;
+  const t = S.data?.train;
+  const url = safeUrl(dish.recipeUrl);
+  const own = dish.recipe || url;
+  recipeBox.innerHTML = `<button class="close" data-action="close-recipe" aria-label="Close">✕</button>
+    <article class="recipe">
+      <h2>${esc(dish.name)}</h2>
+      ${dish.desc ? `<p class="muted">${esc(dish.desc)}</p>` : ""}
+      ${t ? dietBanner(t) : ""}
+      ${t?.household ? `<p class="small"><strong>Feeding:</strong> ${esc(t.household)}</p>` : ""}
+      ${own ? `<section class="her-recipe"><h3>${r ? "Notes from her menu" : "Her recipe"}</h3>
+        ${dish.recipe ? `<p class="notes">${esc(dish.recipe)}</p>` : ""}
+        ${url ? `<p><a href="${esc(url)}" target="_blank" rel="noopener">Open the recipe ↗</a></p>` : ""}</section>` : ""}
+      ${r ? `<p class="recipe-meta"><span>🍽️ ${esc(r.y)}</span><span>⏱️ ${esc(r.t)}</span></p>
+        <h3>Ingredients</h3>
+        <ul class="ingredients">${r.i.map((x) => `<li><label><input type="checkbox"><span>${esc(x)}</span></label></li>`).join("")}</ul>
+        <h3>Steps</h3>
+        <ol class="steps">${r.s.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+        ${r.k ? `<div class="banner tip"><strong>Bringing it:</strong> ${esc(r.k)}</div>` : ""}` : ""}
+      ${!r && !own ? `<p class="muted">There's no recipe for this dish yet. Any version you like is welcome${isOrganizer() ? ". Add one from the Menu: tap the dish" : ", or ask the organizer"}.</p>` : ""}
+      ${r || own ? `<div class="actions"><button type="button" data-action="print-recipe">Print</button><button type="button" class="primary" data-action="share-recipe">Share</button></div>` : ""}
+    </article>`;
+  recipeBox.dataset.text = recipeText(dish, r);
+  recipeBox.dataset.title = dish.name;
+  if (!recipeBox.open) recipeBox.showModal();
+  recipeBox.scrollTop = 0;
+}
+recipeBox.addEventListener("click", (e) => { if (e.target === recipeBox) recipeBox.close(); });
+
 function dietBanner(train) {
   const diet = DIETS.filter((d) => train.prefs?.diet?.includes(d.id)).map((d) => d.label);
   const avoid = train.prefs?.avoid?.trim();
@@ -358,7 +412,7 @@ function calendarTab() {
       if (su) {
         const mine = su.uid === S.me?.uid;
         return `<div class="slot filled ${mine ? "mine" : ""}"><span class="slot-name">${s.label}${time}</span>
-          <span class="status"><strong>${esc(su.name)}</strong> is bringing ${esc(su.dishName)}${su.serve === "frozen" ? " (frozen)" : su.serve === "ready" && serveFor(t, key) === "either" ? " (ready to eat)" : ""}${su.dropoff && su.dropoff !== day ? `<span class="dropoff">Dropping off early: ${esc(longDay(su.dropoff))}</span>` : ""}${su.note ? `<em>“${esc(su.note)}”</em>` : ""}</span>
+          <span class="status"><strong>${esc(su.name)}</strong> is bringing ${esc(su.dishName)}${su.serve === "frozen" ? " (frozen)" : su.serve === "ready" && serveFor(t, key) === "either" ? " (ready to eat)" : ""}${su.dropoff && su.dropoff !== day ? `<span class="dropoff">Dropping off early: ${esc(longDay(su.dropoff))}</span>` : ""}${su.note ? `<em>“${esc(su.note)}”</em>` : ""}${hasRecipe(recipeDish({ key })) ? `<button class="link recipe-link" data-action="recipe" data-key="${key}">📖 Recipe</button>` : ""}</span>
           ${mine || org ? `<button class="small" data-action="signup" data-key="${key}">${mine ? "Change" : "Manage"}</button>` : ""}</div>`;
       }
       return `<div class="slot open"><span class="slot-name">${s.label}${time}</span><span class="status">Open</span>
@@ -443,10 +497,11 @@ function menuTab() {
       <div class="filters">${filter("all", "All", dishes.length)}${SLOTS.filter((s) => t.slots?.[s.id] || counts[s.id]).map((s) => filter(s.id, s.label, counts[s.id])).join("")}</div>
       <ul class="dishes">${list.map((d) => {
         const n = signups.filter((s) => s.dishId === d.id).length;
-        return `<li>${org ? `<button class="dish" data-action="edit-dish" data-id="${esc(d.id)}">` : `<div class="dish">`}
+        const rec = hasRecipe(d);
+        return `<li class="dish-row ${rec ? "has-recipe" : ""}">${org ? `<button class="dish" data-action="edit-dish" data-id="${esc(d.id)}">` : `<div class="dish">`}
           <strong>${esc(d.name)}</strong>${d.desc ? `<span class="desc">${esc(d.desc)}</span>` : ""}
           <span class="meta">${slotTags(d.slots || [])}${n ? `<span class="used">on the calendar ${n}×</span>` : ""}</span>
-          ${org ? "</button>" : "</div>"}</li>`;
+          ${org ? "</button>" : "</div>"}${rec ? recipeBtn(`data-dish="${esc(d.id)}"`) : ""}</li>`;
       }).join("")}</ul>`}`;
 }
 
@@ -459,7 +514,7 @@ function detailsTab() {
   return `
     ${mine.length ? `<section class="card"><h2>Your sign-ups</h2><ul class="plain">${mine.map((s) => {
       const [day, slot] = s.id.split("_");
-      return `<li><strong>${esc(longDay(day))}, ${slotLabel(slot)}:</strong> ${esc(s.dishName)}</li>`;
+      return `<li><strong>${esc(longDay(day))}, ${slotLabel(slot)}:</strong> ${esc(s.dishName)}${hasRecipe(recipeDish({ key: s.id })) ? ` <button class="link" data-action="recipe" data-key="${esc(s.id)}">📖 Recipe</button>` : ""}</li>`;
     }).join("")}</ul></section>` : ""}
     <section class="card">
       <div class="prefs-head"><h2>Drop-off</h2>${org ? `<button class="small" data-action="edit-details">Edit</button>` : ""}</div>
@@ -540,7 +595,7 @@ function signupSheet(key) {
       ${dietBanner(t)}
       ${options.length ? `<fieldset class="dish-pick"><legend>Pick a dish from her menu</legend>
         ${options.map((d) => `<label class="dish-option"><input type="radio" name="dish" value="${esc(d.id)}" required ${su?.dishId === d.id ? "checked" : ""}>
-          <span><strong>${esc(d.name)}</strong>${d.desc ? `<span class="desc">${esc(d.desc)}</span>` : ""}${d.goals?.includes("q") ? `<span class="tag quick">Quick to make</span>` : ""}${freezes(d) ? `<span class="tag freezes">🧊 Freezes well</span>` : ""}${used(d.id) ? `<span class="used">already coming ${used(d.id)}×</span>` : ""}</span></label>`).join("")}
+          <span><strong>${esc(d.name)}</strong>${d.desc ? `<span class="desc">${esc(d.desc)}</span>` : ""}${d.goals?.includes("q") ? `<span class="tag quick">Quick to make</span>` : ""}${freezes(d) ? `<span class="tag freezes">🧊 Freezes well</span>` : ""}${used(d.id) ? `<span class="used">already coming ${used(d.id)}×</span>` : ""}${hasRecipe(d) ? recipeBtn(`data-dish="${esc(d.id)}"`) : ""}</span></label>`).join("")}
         </fieldset>` : `<p class="muted">She hasn't added any ${slotLabel(slot).toLowerCase()} dishes yet.${org ? ` <a href="#/t/${esc(S.route.id)}/menu">Add some</a>.` : ""}</p>`}
       ${options.length ? `
         <label>Your name<input name="name" required maxlength="60" autocomplete="name" value="${esc(su?.name || local.get("name", "") || S.me?.name || "")}"></label>
@@ -566,6 +621,10 @@ function dishSheet(dish) {
       <label>Dish<input name="name" required maxlength="80" value="${esc(d.name)}" placeholder="e.g. Chicken with grilled potatoes"></label>
       <label>Details for helpers (optional)<textarea name="desc" maxlength="300" rows="2" placeholder="e.g. No onions please. Takeout from Panera is fine too.">${esc(d.desc)}</textarea></label>
       <fieldset><legend>Offer it for</legend>${chips(SLOTS, d.slots || [], "slots")}</fieldset>
+      ${libraryMeal(d) ? `<p class="hint">📖 Helpers see a built-in recipe for this dish. <button type="button" class="link" data-action="recipe-preview" data-name="${esc(d.name)}">See it</button></p>` : ""}
+      <label>Recipe link (optional)<input name="recipeUrl" type="url" maxlength="500" value="${esc(d.recipeUrl || "")}" placeholder="https://…"></label>
+      <label>${libraryMeal(d) ? "Her notes on the recipe (optional)" : "Recipe (optional)"}<textarea name="recipe" maxlength="5000" rows="4" placeholder="${libraryMeal(d) ? "e.g. Half the salt please, and extra veggies." : "Paste her recipe: ingredients and steps, so helpers can make it the way she likes."}">${esc(d.recipe || "")}</textarea>
+        <span class="hint">Helpers can open it from the sign-up form and the calendar.</span></label>
       <div class="actions">${dish ? `<button type="button" class="danger-btn" data-action="delete-dish" data-id="${esc(dish.id)}">Remove</button>` : ""}<button class="primary">${dish ? "Save" : "Add to menu"}</button></div>
     </form>`);
 }
@@ -600,7 +659,7 @@ function renderSuggest() {
     <div class="filters">${filter("all", "All")}${SLOTS.map((s) => filter(s.id, s.label)).join("")}</div>
     ${list.length ? `<ul class="suggestions">${list.map((m) => `<li class="${added.has(m.id) ? "added" : ""}">
       <div><strong>${esc(m.name)}</strong><span class="desc">${esc(m.desc)}</span>
-        <span class="meta">${slotTags(m.slots)}${m.tasty.map((f) => `<span class="tag flavor">${FLAVORS.find((x) => x.id === f).label}</span>`).join("")}${m.matched.map((g) => `<span class="tag goal">${goalLabel(g)}</span>`).join("")}</span></div>
+        <span class="meta">${slotTags(m.slots)}${m.tasty.map((f) => `<span class="tag flavor">${FLAVORS.find((x) => x.id === f).label}</span>`).join("")}${m.matched.map((g) => `<span class="tag goal">${goalLabel(g)}</span>`).join("")}<button class="link" data-action="recipe" data-lib="${m.id}">📖 Recipe</button></span></div>
       <button class="small ${added.has(m.id) ? "" : "primary"}" data-action="suggest-toggle" data-lib="${m.id}" aria-pressed="${added.has(m.id)}">${added.has(m.id) ? "Added ✓" : "Add"}</button>
     </li>`).join("")}</ul>` : `<p class="muted">Nothing in the library fits all of her preferences. Try loosening them, or add her own dishes.</p>`}`;
   if (S.sheet?.kind === "suggest") {
@@ -774,6 +833,16 @@ const actions = {
     go("#/");
   },
   "close-sheet": () => sheet.close(),
+  recipe: (el) => recipeSheet(recipeDish(el.dataset)),
+  "recipe-preview": (el) => recipeSheet({ name: el.dataset.name }),
+  "close-recipe": () => recipeBox.close(),
+  "print-recipe": () => { document.body.classList.add("printing-recipe"); window.print(); document.body.classList.remove("printing-recipe"); },
+  "share-recipe": async () => {
+    const text = recipeBox.dataset.text, title = recipeBox.dataset.title;
+    if (navigator.share) { try { await navigator.share({ title, text }); return; } catch (e) { if (e.name === "AbortError") return; } }
+    await navigator.clipboard.writeText(text);
+    toast("Recipe copied");
+  },
 };
 async function streetAddress(lat, lon) {
   const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=${lat}&lon=${lon}`, { headers: { "Accept-Language": navigator.language } });
@@ -841,13 +910,15 @@ const forms = {
     const serve = wanted === "either" ? f.serve.value : wanted;
     await store.claim(id(), f.dataset.key, { name, dishId: dish.id, dishName: dish.name, note: f.note.value.trim(), dropoff, serve });
     sheet.close();
-    toast(was ? "Saved" : `Thank you, ${name}! You're on the calendar.`);
+    toast(was ? "Saved" : `Thank you, ${name}! You're on the calendar.${hasRecipe(dish) ? " Tap 📖 Recipe on your meal any time." : ""}`);
   },
   dish: async (f) => {
     const fd = new FormData(f);
     const slots = fd.getAll("slots");
     if (!slots.length) throw new Error("Choose at least one meal time for this dish.");
-    const dish = { name: fd.get("name").trim(), desc: fd.get("desc").trim(), slots };
+    const recipeUrl = fd.get("recipeUrl").trim();
+    if (recipeUrl && !safeUrl(recipeUrl)) throw new Error("The recipe link should start with https://");
+    const dish = { name: fd.get("name").trim(), desc: fd.get("desc").trim(), slots, recipe: fd.get("recipe").trim(), recipeUrl };
     if (f.dataset.id) dish.id = f.dataset.id;
     const hits = avoidHits(dish, S.data.train.prefs);
     await store.saveDish(id(), dish);

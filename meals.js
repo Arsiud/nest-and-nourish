@@ -93,7 +93,7 @@ const RAW = [
   // Lunch
   { n: "Chicken salad croissants", d: "Creamy chicken salad with grapes and celery", s: "l", x: "CDEG", g: "phaq", f: "cm", i: "chicken, mayonnaise, celery, grapes, croissants" },
   { n: "Turkey avocado wraps", d: "Turkey, avocado, cheese and greens rolled up", s: "l", x: "CDG", g: "phaq", f: "s", i: "turkey, avocado, cheese, lettuce, tortillas" },
-  { n: "Chicken noodle soup", d: "Classic, gentle and good for the freezer", s: "ld", x: "CG", g: "wzt", f: "ms", i: "chicken, egg noodles, carrots, celery, onions" },
+  { n: "Chicken noodle soup", d: "Classic, gentle and good for the freezer", s: "ld", x: "CEG", g: "wzt", f: "ms", i: "chicken, egg noodles, carrots, celery, onions" },
   { n: "Lentil soup", d: "Hearty lentils with carrots, tomatoes and cumin", s: "ld", x: "", g: "fipwz", f: "se", i: "lentils, carrots, tomatoes, onions, cumin" },
   { n: "Black bean soup", d: "Smoky blended black beans with lime", s: "ld", x: "", g: "ficwz", f: "sht", i: "black beans, onions, garlic, cumin, lime" },
   { n: "White bean minestrone", d: "Vegetable soup with beans and small pasta", s: "ld", x: "G", g: "fwzt", f: "se", i: "white beans, pasta, tomatoes, zucchini, carrots" },
@@ -242,7 +242,7 @@ const RAW = [
   { n: "Shrimp scampi with linguine", d: "Garlic, butter, lemon and parsley", s: "d", x: "SDG", g: "pq", f: "tes", i: "shrimp, linguine, butter, garlic, lemon" },
   { n: "Garlic butter salmon with asparagus", d: "One sheet pan, 15 minutes", s: "d", x: "FD", g: "paq", f: "te", i: "salmon, asparagus, butter, garlic, lemon" },
   { n: "Lemony baked cod with buttery crumbs", d: "Flaky white fish under a crisp topping, very gentle", s: "d", x: "FDG", g: "ptq", f: "tem", i: "cod, panko, butter, lemon, parsley" },
-  { n: "Sweet and sour chicken", d: "Crispy chicken with peppers and pineapple in a tangy sauce, over rice", s: "d", x: "CE", g: "pcq", f: "wt", i: "chicken, eggs, cornstarch, pineapple, peppers, ketchup, rice" },
+  { n: "Sweet and sour chicken", d: "Crispy chicken with peppers and pineapple in a tangy sauce, over rice", s: "d", x: "CEYG", g: "pcq", f: "wt", i: "chicken, eggs, cornstarch, pineapple, peppers, ketchup, rice" },
   { n: "Cashew chicken", d: "Takeout-style chicken and cashews in a savory glaze", s: "d", x: "CYNG", g: "pq", f: "sw", i: "chicken, cashews, soy sauce, garlic, rice" },
   { n: "Ground turkey and sweet potato skillet", d: "Smoky spiced turkey, sweet potatoes and peppers", s: "d", x: "C", g: "pfq", f: "sh", i: "ground turkey, sweet potatoes, peppers, smoked paprika" },
   { n: "Cheesy chicken, broccoli and rice casserole", d: "A cozy one-dish bake", s: "d", x: "CDG", g: "kwzq", f: "cm", i: "chicken, rice, broccoli, cheddar, cream of chicken soup" },
