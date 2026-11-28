@@ -12,6 +12,7 @@
 
 import { openStore } from "./store.js";
 import { DIETS, GOALS, FLAVORS, SLOTS, MEALS, suggest, avoidHits, slotOrder } from "./meals.js";
+import { PHOTOS } from "./photos.js";
 
 const store = await openStore();
 const app = document.getElementById("app");
@@ -101,6 +102,8 @@ let recipeBook = null;
 const loadRecipes = () => (recipeBook ||= import("./recipes.js").then((m) => m.RECIPES));
 const safeUrl = (u) => (/^https?:\/\/\S+$/i.test(u || "") ? u : "");
 const libraryMeal = (d) => d && (MEALS.find((m) => m.id === d.libraryId) || MEALS.find((m) => m.name.toLowerCase() === d.name?.trim().toLowerCase()));
+const photoOf = (d) => { const m = libraryMeal(d); return m && PHOTOS[m.name]; };
+const thumb = (d) => { const p = photoOf(d); return p ? `<img class="thumb" src="photos/${p.f}-s.webp" alt="" loading="lazy" width="56" height="56">` : ""; };
 const hasRecipe = (d) => !!(d && (libraryMeal(d) || d.recipe || safeUrl(d.recipeUrl)));
 const recipeBtn = (attrs) => `<button type="button" class="small recipe-btn" data-action="recipe" ${attrs}>📖 Recipe</button>`;
 // The dish a Recipe button points at: a menu dish, a library meal, or the dish on a sign-up.
@@ -122,8 +125,11 @@ async function recipeSheet(dish) {
   const t = S.data?.train;
   const url = safeUrl(dish.recipeUrl);
   const own = dish.recipe || url;
+  const photo = photoOf(dish);
   recipeBox.innerHTML = `<button class="close" data-action="close-recipe" aria-label="Close">✕</button>
     <article class="recipe">
+      ${photo ? `<figure class="recipe-photo"><img src="photos/${photo.f}.webp" alt="${esc(dish.name)}">
+        <figcaption>Photo: ${photo.page ? `<a href="${esc(photo.page)}" target="_blank" rel="noopener">${esc(photo.by === "Unknown" ? "source" : photo.by)}</a>` : esc(photo.by)}, ${photo.licUrl ? `<a href="${esc(photo.licUrl)}" target="_blank" rel="noopener">${esc(photo.lic)}</a>` : esc(photo.lic)}. A dish like this one; yours may look different.</figcaption></figure>` : ""}
       <h2>${esc(dish.name)}</h2>
       ${dish.desc ? `<p class="muted">${esc(dish.desc)}</p>` : ""}
       ${t ? dietBanner(t) : ""}
@@ -499,7 +505,7 @@ function menuTab() {
         const n = signups.filter((s) => s.dishId === d.id).length;
         const rec = hasRecipe(d);
         return `<li class="dish-row ${rec ? "has-recipe" : ""}">${org ? `<button class="dish" data-action="edit-dish" data-id="${esc(d.id)}">` : `<div class="dish">`}
-          <strong>${esc(d.name)}</strong>${d.desc ? `<span class="desc">${esc(d.desc)}</span>` : ""}
+          ${thumb(d)}<strong>${esc(d.name)}</strong>${d.desc ? `<span class="desc">${esc(d.desc)}</span>` : ""}
           <span class="meta">${slotTags(d.slots || [])}${n ? `<span class="used">on the calendar ${n}×</span>` : ""}</span>
           ${org ? "</button>" : "</div>"}${rec ? recipeBtn(`data-dish="${esc(d.id)}"`) : ""}</li>`;
       }).join("")}</ul>`}`;
@@ -594,7 +600,7 @@ function signupSheet(key) {
         ${serve === "frozen" ? "Label it with the dish and reheating directions. Frozen meals can be dropped off early." : ""}</div>`}
       ${dietBanner(t)}
       ${options.length ? `<fieldset class="dish-pick"><legend>Pick a dish from her menu</legend>
-        ${options.map((d) => `<label class="dish-option"><input type="radio" name="dish" value="${esc(d.id)}" required ${su?.dishId === d.id ? "checked" : ""}>
+        ${options.map((d) => `<label class="dish-option"><input type="radio" name="dish" value="${esc(d.id)}" required ${su?.dishId === d.id ? "checked" : ""}>${thumb(d)}
           <span><strong>${esc(d.name)}</strong>${d.desc ? `<span class="desc">${esc(d.desc)}</span>` : ""}${d.goals?.includes("q") ? `<span class="tag quick">Quick to make</span>` : ""}${freezes(d) ? `<span class="tag freezes">🧊 Freezes well</span>` : ""}${used(d.id) ? `<span class="used">already coming ${used(d.id)}×</span>` : ""}${hasRecipe(d) ? recipeBtn(`data-dish="${esc(d.id)}"`) : ""}</span></label>`).join("")}
         </fieldset>` : `<p class="muted">She hasn't added any ${slotLabel(slot).toLowerCase()} dishes yet.${org ? ` <a href="#/t/${esc(S.route.id)}/menu">Add some</a>.` : ""}</p>`}
       ${options.length ? `
@@ -657,7 +663,7 @@ function renderSuggest() {
     <p class="muted small">${based.length ? `Based on ${esc(based.join(" · "))}. ` : ""}<button class="link" data-action="prefs-then-suggest">Change preferences</button></p>
     <div class="actions left"><button class="primary" data-action="add-top">Add top picks</button><span class="muted small">${added.size} added</span></div>
     <div class="filters">${filter("all", "All")}${SLOTS.map((s) => filter(s.id, s.label)).join("")}</div>
-    ${list.length ? `<ul class="suggestions">${list.map((m) => `<li class="${added.has(m.id) ? "added" : ""}">
+    ${list.length ? `<ul class="suggestions">${list.map((m) => `<li class="${added.has(m.id) ? "added" : ""}">${thumb({ libraryId: m.id })}
       <div><strong>${esc(m.name)}</strong><span class="desc">${esc(m.desc)}</span>
         <span class="meta">${slotTags(m.slots)}${m.tasty.map((f) => `<span class="tag flavor">${FLAVORS.find((x) => x.id === f).label}</span>`).join("")}${m.matched.map((g) => `<span class="tag goal">${goalLabel(g)}</span>`).join("")}<button class="link" data-action="recipe" data-lib="${m.id}">📖 Recipe</button></span></div>
       <button class="small ${added.has(m.id) ? "" : "primary"}" data-action="suggest-toggle" data-lib="${m.id}" aria-pressed="${added.has(m.id)}">${added.has(m.id) ? "Added ✓" : "Add"}</button>

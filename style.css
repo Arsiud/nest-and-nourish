@@ -284,3 +284,15 @@ button.danger-btn.primary { background: var(--danger); border-color: var(--dange
   body.printing-recipe #recipe::backdrop { display: none; }
   body.printing-recipe #recipe .close, body.printing-recipe #recipe .actions { display: none; }
 }
+
+/* Dish photos */
+.thumb { flex: none; width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: var(--sunk); }
+.dish .thumb { float: left; margin: 0 12px 4px 0; }
+.dish::after { content: ""; display: block; clear: both; }
+.suggestions li > div { flex: 1; }
+.recipe-photo { margin: 0 0 12px; }
+.recipe-photo img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 14px; background: var(--sunk); }
+.recipe-photo figcaption { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+.recipe-photo figcaption a { color: inherit; }
+dialog#recipe h2 { padding-right: 0; }
+dialog#recipe .close { z-index: 1; background: var(--bg); }
